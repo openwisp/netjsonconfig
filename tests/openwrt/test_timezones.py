@@ -52,3 +52,23 @@ class TestTimezones(unittest.TestCase):
         boa_vista = rev["AMT4"]
         self.assertEqual(boa_vista, "America/Boa Vista")
         self.assertEqual(tz[boa_vista], "<-04>4")
+
+    def test_morocco_permanent_utc(self):
+        # tzdata 2026c: Morocco and Western Sahara moved to permanent UTC
+        for zone in ("Africa/Casablanca", "Africa/El Aaiun"):
+            with self.subTest(zone=zone):
+                self.assertEqual(timezones.timezones[zone], "<+00>0")
+
+    def test_chisinau_current_transitions(self):
+        # tzdata 2026a corrected the Chisinau transition times
+        self.assertEqual(
+            timezones.timezones["Europe/Chisinau"], "EET-2EEST,M3.5.0/3,M10.5.0/4"
+        )
+
+    def test_old_kaliningrad_minsk_string_keeps_offset(self):
+        # Kaliningrad and Minsk shared this string before they dropped DST;
+        # Chisinau still observes EET/EEST, so the device keeps its time
+        rev = timezones.timezones_reversed
+        zone = rev["EET-2EEST,M3.5.0,M10.5.0/3"]
+        self.assertEqual(zone, "Europe/Chisinau")
+        self.assertTrue(timezones.timezones[zone].startswith("EET-2EEST"))
