@@ -913,8 +913,16 @@ base_openvpn_schema = {
             "allOf": [
                 {"$ref": "#/definitions/tunnel"},
                 {"$ref": "#/definitions/server"},
-                {"not": {"required": ["server"]}},
-                {"not": {"required": ["server_bridge"]}},
+                # a single "not" keeps this branch exclusive in UI editors
+                # which flatten "allOf" by merging subschemas
+                {
+                    "not": {
+                        "anyOf": [
+                            {"required": ["server"]},
+                            {"required": ["server_bridge"]},
+                        ]
+                    }
+                },
             ],
         },
         "server_bridged": {
