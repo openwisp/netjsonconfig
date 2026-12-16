@@ -647,7 +647,6 @@ schema = merge_config(
                                                     "type": "string",
                                                     "title": "ipv6 address",
                                                     "minLength": 3,
-                                                    "format": "ipv6",
                                                     "propertyOrder": 3,
                                                 },
                                                 "mask": {

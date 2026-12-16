@@ -503,6 +503,7 @@ config wifi-iface 'wifi_wlan0'
         with self.subTest("No arguments provided"):
             expected = self._get_wireguard_empty_configuration()
             self.assertDictEqual(OpenWrt.wireguard_auto_client(), expected)
+
         with self.subTest("Required arguments provided"):
             expected = self._get_wireguard_empty_configuration()
             expected["interfaces"][0].update(
@@ -537,6 +538,63 @@ config wifi-iface 'wifi_wlan0'
                 ),
                 expected,
             )
+
+        with self.subTest("IPv6 server_ip_network"):
+            expected = self._get_wireguard_empty_configuration()
+            expected["interfaces"][0].update(
+                {
+                    "name": "wg",
+                    "private_key": "{{private_key}}",
+                    "addresses": [
+                        {
+                            "address": "{{ip_address}}",
+                            "family": "ipv6",
+                            "mask": 128,
+                            "proto": "static",
+                        },
+                    ],
+                }
+            )
+            expected["wireguard_peers"][0].update(
+                {
+                    "allowed_ips": ["fd00::1/64"],
+                    "endpoint_host": "0.0.0.0",
+                    "public_key": "server_public_key",
+                    "interface": "wg",
+                }
+            )
+            result = OpenWrt.wireguard_auto_client(
+                host="0.0.0.0",
+                public_key="server_public_key",
+                server={"name": "wg", "port": 51820},
+                server_ip_network="fd00::1/64",
+                ip_address="{{ip_address}}",
+            )
+            self.assertDictEqual(result, expected)
+            OpenWrt(result).validate()
+
+        with self.subTest("Missing or unparsable server_ip_network defaults to IPv4"):
+            for server_ip_network in ("", None, "{{server_ip_network}}"):
+                kwargs = {
+                    "host": "0.0.0.0",
+                    "public_key": "server_public_key",
+                    "server": {"name": "wg", "port": 51820},
+                    "ip_address": "10.0.0.2",
+                }
+                if server_ip_network is not None:
+                    kwargs["server_ip_network"] = server_ip_network
+                result = OpenWrt.wireguard_auto_client(**kwargs)
+                self.assertEqual(
+                    result["interfaces"][0]["addresses"],
+                    [
+                        {
+                            "address": "10.0.0.2",
+                            "family": "ipv4",
+                            "mask": 32,
+                            "proto": "static",
+                        }
+                    ],
+                )
 
     def test_vxlan_wireguard_auto_client(self):
         with self.subTest("No arguments provided"):

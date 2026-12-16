@@ -117,6 +117,37 @@ config interface 'wg0'
 """)
         self.assertEqual(o.render(), expected)
 
+    def test_validate_wireguard_ipv6_addresses(self):
+        base_interface = {
+            "name": "wg0",
+            "type": "wireguard",
+            "private_key": "{{private_key}}",
+            "port": 51820,
+            "mtu": 1420,
+            "nohostroute": False,
+            "fwmark": "",
+        }
+        for address in ("fd00::1", "{{ip_address_8097b09be57a4b278e2ef2ea9ea809f3}}"):
+            with self.subTest(address=address):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                **base_interface,
+                                "addresses": [
+                                    {
+                                        "proto": "static",
+                                        "family": "ipv6",
+                                        "address": address,
+                                        "mask": 128,
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+                o.validate()
+
     def test_render_wireguard_peer(self):
         o = OpenWrt(
             {

@@ -157,6 +157,10 @@ Automatic generation of clients
 
 .. automethod:: netjsonconfig.OpenWrt.wireguard_auto_client
 
+When ``server_ip_network`` is an IPv6 network and ``ip_address`` is
+provided, the generated client address uses ``family: "ipv6"`` and ``mask:
+128``; otherwise it defaults to ``family: "ipv4"`` and ``mask: 32``.
+
 Example:
 
 .. code-block:: python
