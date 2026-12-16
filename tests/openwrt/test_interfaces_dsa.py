@@ -359,6 +359,116 @@ config interface 'eth0'
 """)
         self.assertEqual(o.render(), expected)
 
+    def test_ip_mask_variable(self):
+        with self.subTest("Validate IPv4 and IPv6 mask variables"):
+            for family, address in (("ipv4", "10.0.0.1"), ("ipv6", "fd87::2")):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                "name": "eth0",
+                                "type": "ethernet",
+                                "addresses": [
+                                    {
+                                        "address": address,
+                                        "mask": "{{ mask }}",
+                                        "proto": "static",
+                                        "family": family,
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+                o.validate()
+
+        with self.subTest("Render IPv4 with mask variable"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "eth0",
+                            "type": "ethernet",
+                            "addresses": [
+                                {
+                                    "address": "10.0.0.1",
+                                    "mask": "{{ mask }}",
+                                    "proto": "static",
+                                    "family": "ipv4",
+                                }
+                            ],
+                        }
+                    ]
+                },
+                context={"mask": 24},
+            )
+            expected = self._tabs("""package network
+
+config interface 'eth0'
+    option device 'eth0'
+    option ipaddr '10.0.0.1'
+    option netmask '255.255.255.0'
+    option proto 'static'
+""")
+            self.assertEqual(o.render(), expected)
+
+        with self.subTest("Render IPv6 with mask variable"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "eth0",
+                            "type": "ethernet",
+                            "addresses": [
+                                {
+                                    "address": "fd87::2",
+                                    "mask": "{{ mask }}",
+                                    "proto": "static",
+                                    "family": "ipv6",
+                                }
+                            ],
+                        }
+                    ]
+                },
+                context={"mask": 64},
+            )
+            expected = self._tabs("""package network
+
+config interface 'eth0'
+    option device 'eth0'
+    option ip6addr 'fd87::2/64'
+    option proto 'static'
+""")
+            self.assertEqual(o.render(), expected)
+
+        with self.subTest("Reject invalid IPv4 and IPv6 masks"):
+            for family, address, invalid_mask in (
+                ("ipv4", "10.0.0.1", 7),
+                ("ipv4", "10.0.0.1", ""),
+                ("ipv6", "fd87::2", 3),
+                ("ipv6", "fd87::2", ""),
+            ):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                "name": "eth0",
+                                "type": "ethernet",
+                                "addresses": [
+                                    {
+                                        "address": address,
+                                        "mask": invalid_mask,
+                                        "proto": "static",
+                                        "family": family,
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+                with self.assertRaises(ValidationError):
+                    o.validate()
+
     def test_render_dhcp(self):
         o = OpenWrt(
             {

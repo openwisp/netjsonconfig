@@ -35,7 +35,11 @@ schema = {
             "required": ["address", "mask"],
             "properties": {
                 "address": {"type": "string", "propertyOrder": 3},
-                "mask": {"type": "integer", "propertyOrder": 4},
+                "mask": {
+                    "type": ["integer", "string"],
+                    "minLength": 1,
+                    "propertyOrder": 4,
+                },
             },
         },
         "ipv4_address": {

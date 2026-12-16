@@ -620,7 +620,8 @@ schema = merge_config(
                                                     "propertyOrder": 3,
                                                 },
                                                 "mask": {
-                                                    "type": "number",
+                                                    "type": ["integer", "string"],
+                                                    "minLength": 1,
                                                     "minimum": 8,
                                                     "maxmium": 32,
                                                     "default": 32,
@@ -651,7 +652,8 @@ schema = merge_config(
                                                     "propertyOrder": 3,
                                                 },
                                                 "mask": {
-                                                    "type": "number",
+                                                    "type": ["integer", "string"],
+                                                    "minLength": 1,
                                                     "minimum": 4,
                                                     "maxmium": 128,
                                                     "default": 128,

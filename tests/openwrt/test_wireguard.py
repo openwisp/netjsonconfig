@@ -1,6 +1,7 @@
 import unittest
 
 from netjsonconfig import OpenWrt
+from netjsonconfig.exceptions import ValidationError
 from netjsonconfig.utils import _TabsMixin
 
 
@@ -116,6 +117,124 @@ config interface 'wg0'
     option proto 'wireguard'
 """)
         self.assertEqual(o.render(), expected)
+
+    def test_wireguard_mask_variable(self):
+        with self.subTest("Validate WireGuard mask variable"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "wg0",
+                            "type": "wireguard",
+                            "private_key": "sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ=",
+                            "port": 51820,
+                            "addresses": [
+                                {
+                                    "proto": "static",
+                                    "family": "ipv4",
+                                    "address": "10.0.0.3",
+                                    "mask": "{{ mask }}",
+                                }
+                            ],
+                        }
+                    ]
+                }
+            )
+            o.validate()
+
+        with self.subTest("Render WireGuard IPv4 with mask variable"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "wg0",
+                            "type": "wireguard",
+                            "private_key": "sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ=",
+                            "port": 51820,
+                            "addresses": [
+                                {
+                                    "proto": "static",
+                                    "family": "ipv4",
+                                    "address": "10.0.0.3",
+                                    "mask": "{{ mask }}",
+                                }
+                            ],
+                        }
+                    ]
+                },
+                context={"mask": 32},
+            )
+            expected = self._tabs("""package network
+
+config interface 'wg0'
+    list addresses '10.0.0.3/32'
+    option listen_port '51820'
+    option private_key 'sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ='
+    option proto 'wireguard'
+""")
+            self.assertEqual(o.render(), expected)
+
+        with self.subTest("Render WireGuard IPv6 with mask variable"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "wg0",
+                            "type": "wireguard",
+                            "private_key": "sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ=",
+                            "port": 51820,
+                            "addresses": [
+                                {
+                                    "proto": "static",
+                                    "family": "ipv6",
+                                    "address": "fd00::1",
+                                    "mask": "{{ mask }}",
+                                }
+                            ],
+                        }
+                    ]
+                },
+                context={"mask": 128},
+            )
+            expected = self._tabs("""package network
+
+config interface 'wg0'
+    list addresses 'fd00::1/128'
+    option listen_port '51820'
+    option private_key 'sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ='
+    option proto 'wireguard'
+""")
+            self.assertEqual(o.render(), expected)
+
+        with self.subTest("Reject invalid WireGuard masks"):
+            for family, address, invalid_mask in (
+                ("ipv4", "10.0.0.3", 7),
+                ("ipv4", "10.0.0.3", ""),
+                ("ipv6", "fd00::1", 3),
+                ("ipv6", "fd00::1", ""),
+            ):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                "name": "wg0",
+                                "type": "wireguard",
+                                "private_key": "sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ=",
+                                "port": 51820,
+                                "addresses": [
+                                    {
+                                        "proto": "static",
+                                        "family": family,
+                                        "address": address,
+                                        "mask": invalid_mask,
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+                with self.assertRaises(ValidationError):
+                    o.validate()
 
     def test_render_wireguard_peer(self):
         o = OpenWrt(
