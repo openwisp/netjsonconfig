@@ -2,6 +2,7 @@
 OpenWrt specific JSON-Schema definition
 """
 
+from ...schema import IPV4_MASK_PATTERN, IPV6_MASK_PATTERN
 from ...schema import schema as default_schema
 from ...utils import merge_config
 from ..openvpn.schema import base_openvpn_schema
@@ -625,6 +626,7 @@ schema = merge_config(
                                                     "minimum": 8,
                                                     "maxmium": 32,
                                                     "default": 32,
+                                                    "pattern": IPV4_MASK_PATTERN,
                                                 },
                                             },
                                         },
@@ -657,6 +659,7 @@ schema = merge_config(
                                                     "minimum": 4,
                                                     "maxmium": 128,
                                                     "default": 128,
+                                                    "pattern": IPV6_MASK_PATTERN,
                                                 },
                                             },
                                         },

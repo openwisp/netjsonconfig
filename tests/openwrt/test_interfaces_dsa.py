@@ -400,7 +400,7 @@ config interface 'eth0'
                         }
                     ]
                 },
-                context={"mask": 24},
+                context={"mask": "24"},
             )
             expected = self._tabs("""package network
 
@@ -430,7 +430,7 @@ config interface 'eth0'
                         }
                     ]
                 },
-                context={"mask": 64},
+                context={"mask": "64"},
             )
             expected = self._tabs("""package network
 
@@ -445,8 +445,18 @@ config interface 'eth0'
             for family, address, invalid_mask in (
                 ("ipv4", "10.0.0.1", 7),
                 ("ipv4", "10.0.0.1", ""),
+                ("ipv4", "10.0.0.1", "bogus"),
+                ("ipv4", "10.0.0.1", "32'\noption disabled '1"),
+                ("ipv4", "10.0.0.1", "32\n"),
+                ("ipv4", "10.0.0.1", "7"),
+                ("ipv4", "10.0.0.1", "33"),
                 ("ipv6", "fd87::2", 3),
                 ("ipv6", "fd87::2", ""),
+                ("ipv6", "fd87::2", "bogus"),
+                ("ipv6", "fd87::2", "64'\noption disabled '1"),
+                ("ipv6", "fd87::2", "64\n"),
+                ("ipv6", "fd87::2", "3"),
+                ("ipv6", "fd87::2", "129"),
             ):
                 o = OpenWrt(
                     {
@@ -465,6 +475,35 @@ config interface 'eth0'
                             }
                         ]
                     }
+                )
+                with self.assertRaises(ValidationError):
+                    o.validate()
+
+        with self.subTest("Reject resolved out-of-range mask variables"):
+            for family, address, resolved_mask in (
+                ("ipv4", "10.0.0.1", "7"),
+                ("ipv4", "10.0.0.1", "33"),
+                ("ipv6", "fd87::2", "3"),
+                ("ipv6", "fd87::2", "129"),
+            ):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                "name": "eth0",
+                                "type": "ethernet",
+                                "addresses": [
+                                    {
+                                        "address": address,
+                                        "mask": "{{ mask }}",
+                                        "proto": "static",
+                                        "family": family,
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                    context={"mask": resolved_mask},
                 )
                 with self.assertRaises(ValidationError):
                     o.validate()

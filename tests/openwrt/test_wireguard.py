@@ -162,7 +162,7 @@ config interface 'wg0'
                         }
                     ]
                 },
-                context={"mask": 32},
+                context={"mask": "32"},
             )
             expected = self._tabs("""package network
 
@@ -194,7 +194,7 @@ config interface 'wg0'
                         }
                     ]
                 },
-                context={"mask": 128},
+                context={"mask": "128"},
             )
             expected = self._tabs("""package network
 
@@ -210,8 +210,18 @@ config interface 'wg0'
             for family, address, invalid_mask in (
                 ("ipv4", "10.0.0.3", 7),
                 ("ipv4", "10.0.0.3", ""),
+                ("ipv4", "10.0.0.3", "bogus"),
+                ("ipv4", "10.0.0.3", "32'\noption disabled '1"),
+                ("ipv4", "10.0.0.3", "32\n"),
+                ("ipv4", "10.0.0.3", "7"),
+                ("ipv4", "10.0.0.3", "33"),
                 ("ipv6", "fd00::1", 3),
                 ("ipv6", "fd00::1", ""),
+                ("ipv6", "fd00::1", "bogus"),
+                ("ipv6", "fd00::1", "128'\noption disabled '1"),
+                ("ipv6", "fd00::1", "128\n"),
+                ("ipv6", "fd00::1", "3"),
+                ("ipv6", "fd00::1", "129"),
             ):
                 o = OpenWrt(
                     {
@@ -232,6 +242,37 @@ config interface 'wg0'
                             }
                         ]
                     }
+                )
+                with self.assertRaises(ValidationError):
+                    o.validate()
+
+        with self.subTest("Reject resolved out-of-range WireGuard mask variables"):
+            for family, address, resolved_mask in (
+                ("ipv4", "10.0.0.3", "7"),
+                ("ipv4", "10.0.0.3", "33"),
+                ("ipv6", "fd00::1", "3"),
+                ("ipv6", "fd00::1", "129"),
+            ):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                "name": "wg0",
+                                "type": "wireguard",
+                                "private_key": "sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ=",
+                                "port": 51820,
+                                "addresses": [
+                                    {
+                                        "proto": "static",
+                                        "family": family,
+                                        "address": address,
+                                        "mask": "{{ mask }}",
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                    context={"mask": resolved_mask},
                 )
                 with self.assertRaises(ValidationError):
                     o.validate()
