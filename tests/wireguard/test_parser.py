@@ -314,6 +314,25 @@ PrivateKey = QFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg=
         parsed = Wireguard(native=Wireguard(config).render()).config
         self.assertEqual(parsed["wireguard"], config["wireguard"])
 
+    def test_parse_files_delimiter_in_inline_comment(self):
+        native = """# wireguard config: wg0
+
+[Interface]
+Address = 10.0.0.1/24
+ListenPort = 51820 # ---------- files ---------- #
+PrivateKey = QFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg=
+
+[Peer]
+AllowedIPs = 10.0.0.2/32
+PublicKey = 94a+MnZSdzHCzOy5y2K+0+Xe7lQzaa4v7lEiBZ7elVE=
+"""
+        vpn = Wireguard(native=native).config["wireguard"][0]
+        self.assertEqual(vpn["port"], 51820)
+        self.assertEqual(
+            vpn["private_key"], "QFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg="
+        )
+        self.assertEqual(len(vpn["peers"]), 1)
+
     def test_parse_tar_additional_files_not_parsed_as_tunnels(self):
         config = self._get_config_with_files("hello")
         parsed = Wireguard(native=Wireguard(config).generate()).config
@@ -364,6 +383,27 @@ PrivateKey = aFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg=
         fileobj = io.BytesIO()
         with tarfile.open(fileobj=fileobj, mode="w:gz") as tar:
             for name, contents in (("wg0.conf", native), ("README", b"not a config")):
+                info = tarfile.TarInfo(name=name)
+                info.size = len(contents)
+                tar.addfile(info, io.BytesIO(contents))
+        fileobj.seek(0)
+        config = Wireguard(native=fileobj).config
+        self.assertEqual(len(config["wireguard"]), 1)
+        self.assertEqual(config["wireguard"][0]["name"], "wg0")
+
+    def test_parse_tar_dot_slash_member_names(self):
+        native = (
+            b"[Interface]\n"
+            b"Address = 10.0.0.1/24\n"
+            b"ListenPort = 51820\n"
+            b"PrivateKey = QFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg=\n"
+        )
+        fileobj = io.BytesIO()
+        with tarfile.open(fileobj=fileobj, mode="w:gz") as tar:
+            for name, contents in (
+                ("./wg0.conf", native),
+                ("./etc/app.conf", b"AllowedIPs = 0.0.0.0/0\n"),
+            ):
                 info = tarfile.TarInfo(name=name)
                 info.size = len(contents)
                 tar.addfile(info, io.BytesIO(contents))

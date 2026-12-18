@@ -13,6 +13,12 @@ config_suffix = ".conf"
 # "[Peer]" can be repeated, therefore sections must be tracked while
 # parsing instead of reading each line as a standalone directive.
 section_pattern = re.compile(r"^\[(\w+)\]$")
+# only a line holding nothing but the delimiter starts the files section,
+# the same text inside an inline comment must not cut the configuration
+files_delimiter_pattern = re.compile(
+    r"^[ \t]*{}[ \t]*$".format(re.escape(BaseBackend.FILE_SECTION_DELIMITER)),
+    flags=re.MULTILINE,
+)
 option_pattern = re.compile(r"^([^=]+)=(.*)$")
 # directives which hold comma separated lists and may be repeated,
 # all their occurrences are combined in a single comma separated value
@@ -52,13 +58,15 @@ class WireguardParser(BaseParser):
         tar = tarfile.open(fileobj=fileobj)
         text = ""
         for member in tar.getmembers():
+            # archives created with "tar -C dir ." prefix members with "./"
+            name = member.name[2:] if member.name.startswith("./") else member.name
             # tunnels are generated in the root of the archive,
             # additional files (eg: "etc/app.conf") are not tunnels
-            if "/" in member.name or not member.name.endswith(config_suffix):
+            if "/" in name or not name.endswith(config_suffix):
                 continue
             text += "# wireguard config: {name}\n\n{contents}\n".format(
                 **{
-                    "name": member.name.replace(config_suffix, ""),
+                    "name": name[: -len(config_suffix)],
                     "contents": tar.extractfile(member).read().decode(),
                 }
             )
@@ -67,7 +75,7 @@ class WireguardParser(BaseParser):
     def _get_vpns(self, text):
         # additional files rendered after the delimiter are not
         # WireGuard configuration and must not be parsed as such
-        text = text.split(BaseBackend.FILE_SECTION_DELIMITER, 1)[0]
+        text = files_delimiter_pattern.split(text, 1)[0]
         results = re.split(vpn_pattern, text)
         # the tunnel name is only known from the "# wireguard config:"
         # marker, it cannot be inferred from a bare "[Interface]" block
