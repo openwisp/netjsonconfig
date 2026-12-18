@@ -16,6 +16,11 @@ DEFAULT_FILE_MODE = "0644"
 X509_FILE_MODE = "0600"
 MAC_PATTERN = "([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})"
 MAC_PATTERN_BLANK = "^({0}|)$".format(MAC_PATTERN)
+TEMPLATE_VAR_PATTERN = r"\{\{[ \t]*[A-Za-z0-9_]+[ \t]*\}\}"
+IPV4_MASK_PATTERN = rf"^(?:{TEMPLATE_VAR_PATTERN}|[89]|[12][0-9]|3[0-2])(?!\n)$"
+IPV6_MASK_PATTERN = (
+    rf"^(?:{TEMPLATE_VAR_PATTERN}|[4-9]|[1-9][0-9]|1[01][0-9]|12[0-8])(?!\n)$"
+)
 
 schema = {
     "$schema": "http://json-schema.org/draft-04/schema#",
@@ -35,7 +40,12 @@ schema = {
             "required": ["address", "mask"],
             "properties": {
                 "address": {"type": "string", "propertyOrder": 3},
-                "mask": {"type": "integer", "propertyOrder": 4},
+                "mask": {
+                    "type": ["integer", "string"],
+                    "minLength": 1,
+                    "pattern": rf"^(?:{TEMPLATE_VAR_PATTERN}|[0-9]+)(?!\n)$",
+                    "propertyOrder": 4,
+                },
             },
         },
         "ipv4_address": {
@@ -54,7 +64,12 @@ schema = {
                             "maxLength": 15,
                             "format": "ipv4",
                         },
-                        "mask": {"minimum": 8, "maxmium": 32, "default": 24},
+                        "mask": {
+                            "minimum": 8,
+                            "maximum": 32,
+                            "default": 24,
+                            "pattern": IPV4_MASK_PATTERN,
+                        },
                         "gateway": {
                             "type": "string",
                             "title": "ipv4 gateway",
@@ -84,7 +99,12 @@ schema = {
                             "format": "ipv6",
                             "propertyOrder": 3,
                         },
-                        "mask": {"minimum": 4, "maxmium": 128, "default": 64},
+                        "mask": {
+                            "minimum": 4,
+                            "maximum": 128,
+                            "default": 64,
+                            "pattern": IPV6_MASK_PATTERN,
+                        },
                         "gateway": {
                             "type": "string",
                             "title": "ipv6 gateway",
