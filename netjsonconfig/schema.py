@@ -66,7 +66,7 @@ schema = {
                         },
                         "mask": {
                             "minimum": 8,
-                            "maxmium": 32,
+                            "maximum": 32,
                             "default": 24,
                             "pattern": IPV4_MASK_PATTERN,
                         },
@@ -101,7 +101,7 @@ schema = {
                         },
                         "mask": {
                             "minimum": 4,
-                            "maxmium": 128,
+                            "maximum": 128,
                             "default": 64,
                             "pattern": IPV6_MASK_PATTERN,
                         },

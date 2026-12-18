@@ -209,6 +209,7 @@ config interface 'wg0'
         with self.subTest("Reject invalid WireGuard masks"):
             for family, address, invalid_mask in (
                 ("ipv4", "10.0.0.3", 7),
+                ("ipv4", "10.0.0.3", 33),
                 ("ipv4", "10.0.0.3", ""),
                 ("ipv4", "10.0.0.3", "bogus"),
                 ("ipv4", "10.0.0.3", "32'\noption disabled '1"),
@@ -216,6 +217,7 @@ config interface 'wg0'
                 ("ipv4", "10.0.0.3", "7"),
                 ("ipv4", "10.0.0.3", "33"),
                 ("ipv6", "fd00::1", 3),
+                ("ipv6", "fd00::1", 129),
                 ("ipv6", "fd00::1", ""),
                 ("ipv6", "fd00::1", "bogus"),
                 ("ipv6", "fd00::1", "128'\noption disabled '1"),

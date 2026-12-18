@@ -444,6 +444,7 @@ config interface 'eth0'
         with self.subTest("Reject invalid IPv4 and IPv6 masks"):
             for family, address, invalid_mask in (
                 ("ipv4", "10.0.0.1", 7),
+                ("ipv4", "10.0.0.1", 33),
                 ("ipv4", "10.0.0.1", ""),
                 ("ipv4", "10.0.0.1", "bogus"),
                 ("ipv4", "10.0.0.1", "32'\noption disabled '1"),
@@ -451,6 +452,7 @@ config interface 'eth0'
                 ("ipv4", "10.0.0.1", "7"),
                 ("ipv4", "10.0.0.1", "33"),
                 ("ipv6", "fd87::2", 3),
+                ("ipv6", "fd87::2", 129),
                 ("ipv6", "fd87::2", ""),
                 ("ipv6", "fd87::2", "bogus"),
                 ("ipv6", "fd87::2", "64'\noption disabled '1"),
@@ -507,6 +509,28 @@ config interface 'eth0'
                 )
                 with self.assertRaises(ValidationError):
                     o.validate()
+
+        with self.subTest("Reject unresolved IPv4 mask on render"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "eth0",
+                            "type": "ethernet",
+                            "addresses": [
+                                {
+                                    "address": "10.0.0.1",
+                                    "mask": "{{ mask }}",
+                                    "proto": "static",
+                                    "family": "ipv4",
+                                }
+                            ],
+                        }
+                    ]
+                }
+            )
+            with self.assertRaises(ValidationError):
+                o.render()
 
     def test_render_dhcp(self):
         o = OpenWrt(
