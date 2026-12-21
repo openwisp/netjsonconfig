@@ -1309,6 +1309,40 @@ tls-crypt-key
         client = OpenVpn(client_config)
         self.assertEqual(client.render(), self._openvpn_client_tls_crypt_render)
 
+    def test_tls_crypt_quoted_path_with_spaces(self):
+        config = copy.deepcopy(self._openvpn_server_tls_crypt_config)
+        path = '"/etc/openvpn/tls crypt.key"'
+        config["openvpn"][0]["tls_crypt"] = path
+        output = OpenVpn(config).render()
+        self.assertIn(f"tls-crypt {path}\n", output)
+        self.assertNotIn("# ---------- files ---------- #", output)
+        client = OpenVpn.auto_client("vpn1.test.com", config["openvpn"][0])
+        self.assertNotIn("tls_crypt", client["openvpn"][0])
+
+    def test_auto_client_tls_crypt_path_not_copied(self):
+        server = copy.deepcopy(self._openvpn_server_tls_crypt_config["openvpn"][0])
+        server["tls_crypt"] = "/etc/openvpn/tls_crypt.key"
+        client = OpenVpn.auto_client("vpn1.test.com", server)
+        self.assertNotIn("tls_crypt", client["openvpn"][0])
+
+    def test_auto_client_tls_crypt_context_variable(self):
+        server = copy.deepcopy(self._openvpn_server_tls_crypt_config["openvpn"][0])
+        key = server["tls_crypt"]
+        for variable in ["{{tls_crypt_key}}", "{{ tls_crypt_key }}"]:
+            with self.subTest(variable=variable):
+                server["tls_crypt"] = variable
+                client = OpenVpn.auto_client("vpn1.test.com", server)
+                self.assertEqual(client["openvpn"][0]["tls_crypt"], variable)
+                rendered = OpenVpn(client, context={"tls_crypt_key": key}).render()
+                self.assertIn("tls-crypt /etc/openvpn/tap0_tls_crypt.key\n", rendered)
+                self.assertIn(key, rendered)
+
+    def test_tls_crypt_unresolved_context_variable(self):
+        config = copy.deepcopy(self._openvpn_server_tls_crypt_config)
+        config["openvpn"][0]["tls_crypt"] = "{{ tls_crypt_key }}"
+        output = OpenVpn(config).render()
+        self.assertNotIn("# ---------- files ---------- #", output)
+
     def test_tls_auth_and_tls_crypt_mutually_exclusive(self):
         config = copy.deepcopy(self._openvpn_server_tls_crypt_config)
         config["openvpn"][0]["tls_auth"] = "/etc/openvpn/tls_auth.key 0"

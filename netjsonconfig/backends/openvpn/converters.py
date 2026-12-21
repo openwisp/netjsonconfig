@@ -4,6 +4,7 @@ from jsonschema import ValidationError as JsonSchemaError
 
 from ...exceptions import ValidationError
 from ...schema import X509_FILE_MODE
+from ...utils import var_pattern
 from ..base.converter import BaseConverter
 from .schema import schema
 
@@ -116,11 +117,25 @@ class OpenVpn(BaseConverter):
         if not tls_crypt:
             return config
         tls_crypt = tls_crypt.strip()
-        if len(tls_crypt.split()) > 1:
+        if self.is_tls_crypt_key(tls_crypt):
             # The TLS Crypt key is present in the field (not a path),
             # tls-crypt keys are symmetric: no key direction is needed.
             config["tls_crypt"] = self.__add_key_file(config, "tls_crypt", tls_crypt)
         return config
+
+    @staticmethod
+    def is_tls_crypt_key(value):
+        """
+        returns ``True`` if ``value`` holds the TLS Crypt key itself,
+        ``False`` if it is the path to the key file (which may be quoted
+        and contain spaces) or a context variable yet to be evaluated
+        """
+        value = value.strip()
+        if len(value) > 1 and value[0] == value[-1] and value[0] in ("'", '"'):
+            return False
+        if var_pattern.fullmatch(value):
+            return False
+        return len(value.split()) > 1
 
     def __add_key_file(self, config, name, contents):
         """

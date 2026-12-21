@@ -1,4 +1,5 @@
 from ...schema import X509_FILE_MODE
+from ...utils import var_pattern
 from ..base.backend import BaseVpnBackend
 from . import converters
 from .parser import OpenVpnParser, config_suffix, vpn_pattern
@@ -144,14 +145,19 @@ class OpenVpn(BaseVpnBackend):
         copies the TLS Auth and TLS Crypt keys of the server to the client
         when the fields contain the keys themselves (the converter will
         handle writing them to files); paths are not copied because
-        auto_client does not support such format
+        auto_client does not support such format;
+        a TLS Crypt key supplied as a context variable is copied as is,
+        so it is resolved when the client configuration is rendered
         produces side effects in ``client`` dictionary
         """
         tls_auth = server.get("tls_auth")
         if tls_auth and len(tls_auth.strip().split(" ")) != 2:
             client["tls_auth"] = tls_auth
         tls_crypt = server.get("tls_crypt")
-        if tls_crypt and len(tls_crypt.strip().split()) > 1:
+        if tls_crypt and (
+            converters.OpenVpn.is_tls_crypt_key(tls_crypt)
+            or var_pattern.fullmatch(tls_crypt.strip())
+        ):
             client["tls_crypt"] = tls_crypt
 
     @classmethod
