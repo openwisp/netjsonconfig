@@ -401,3 +401,53 @@ proto udp
             ]
         }
         self.assertDictEqual(o.config, expected)
+
+    def test_parse_remote(self):
+        native = """# openvpn config: test-client
+
+client
+dev tun
+proto udp
+remote vpn1.example.com 1194
+remote vpn2.example.com 1194 tcp
+"""
+        expected = {
+            "openvpn": [
+                {
+                    "client": True,
+                    "dev": "tun",
+                    "name": "test-client",
+                    "proto": "udp",
+                    "remote": [
+                        {"host": "vpn1.example.com", "port": 1194},
+                        {"host": "vpn2.example.com", "port": 1194, "proto": "tcp"},
+                    ],
+                }
+            ]
+        }
+        o = OpenVpn(native=native)
+        self.assertDictEqual(o.config, expected)
+
+    def test_render_parse_remote_round_trip(self):
+        remote = [
+            {"host": "vpn1.example.com", "port": 1194},
+            {"host": "vpn2.example.com", "port": 1194},
+        ]
+        config = {
+            "openvpn": [
+                {
+                    "name": "test-client",
+                    "mode": "p2p",
+                    "dev": "tun",
+                    "proto": "udp",
+                    "remote": remote,
+                }
+            ]
+        }
+        native = OpenVpn(config).generate()
+        o = OpenVpn(native=native)
+        self.assertEqual(
+            o.config["openvpn"][0]["remote"],
+            remote,
+            msg="remote entries were not preserved after render and parse",
+        )

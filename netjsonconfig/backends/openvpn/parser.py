@@ -7,6 +7,8 @@ from ..base.parser import BaseParser
 vpn_pattern = re.compile(r"^# openvpn config:\s", flags=re.MULTILINE)
 config_pattern = re.compile(r"^([^\s]*) ?(.*)$")
 config_suffix = ".conf"
+# options which may be repeated and are stored as lists
+array_keys = ["remote"]
 
 
 class OpenVpnParser(BaseParser):
@@ -52,5 +54,8 @@ class OpenVpnParser(BaseParser):
             value = parts[1]
             if not value:
                 value = True
-            config[key] = value
+            if key in array_keys:
+                config.setdefault(key, []).append(value)
+            else:
+                config[key] = value
         return sorted_dict(config)
