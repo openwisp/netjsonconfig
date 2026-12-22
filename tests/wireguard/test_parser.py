@@ -412,6 +412,63 @@ PrivateKey = aFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg=
         self.assertEqual(len(config["wireguard"]), 1)
         self.assertEqual(config["wireguard"][0]["name"], "wg0")
 
+    _key = "QFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg="
+
+    def _tar(self, members):
+        fileobj = io.BytesIO()
+        with tarfile.open(fileobj=fileobj, mode="w:gz") as tar:
+            for name, contents in members:
+                info = tarfile.TarInfo(name=name)
+                if contents is None:
+                    info.type = tarfile.DIRTYPE
+                    tar.addfile(info)
+                    continue
+                info.size = len(contents)
+                tar.addfile(info, io.BytesIO(contents))
+        fileobj.seek(0)
+        return fileobj
+
+    def test_parse_marker_without_name(self):
+        native = "# wireguard config:\n[Interface]\nPrivateKey = {}\n".format(self._key)
+        with self.assertRaises(ParseError):
+            Wireguard(native=native)
+
+    def test_parse_files_delimiter_crlf(self):
+        native = (
+            "# wireguard config: wg0\r\n\r\n"
+            "[Interface]\r\n"
+            "Address = 10.0.0.1/24\r\n"
+            "ListenPort = 51820\r\n"
+            "PrivateKey = {}\r\n\r\n"
+            "[Peer]\r\n"
+            "AllowedIPs = 10.0.0.2/32\r\n"
+            "PublicKey = 94a+MnZSdzHCzOy5y2K+0+Xe7lQzaa4v7lEiBZ7elVE=\r\n\r\n"
+            "# ---------- files ---------- #\r\n\r\n"
+            "# path: /etc/app.conf\r\n"
+            "AllowedIPs = 0.0.0.0/0\r\n"
+        ).format(self._key)
+        vpn = Wireguard(native=native).config["wireguard"][0]
+        self.assertEqual(vpn["peers"][0]["allowed_ips"], "10.0.0.2/32")
+
+    def test_parse_tar_skips_directories(self):
+        native = "[Interface]\nAddress = 10.0.0.1/24\nListenPort = 51820\n"
+        native += "PrivateKey = {}\n".format(self._key)
+        fileobj = self._tar([("fake.conf", None), ("wg0.conf", native.encode())])
+        config = Wireguard(native=fileobj).config
+        self.assertEqual([vpn["name"] for vpn in config["wireguard"]], ["wg0"])
+
+    def test_parse_tar_member_comments_are_not_markers(self):
+        body = "[Interface]\nAddress = 10.0.0.1/24\nListenPort = {}\n"
+        body += "PrivateKey = {}\n".format(self._key)
+        wg0 = "# wireguard config: wg0\n\n" + body.format(51820)
+        wg1 = "# ---------- files ---------- #\n" + body.format(51821)
+        fileobj = self._tar([("wg0.conf", wg0.encode()), ("wg1.conf", wg1.encode())])
+        config = Wireguard(native=fileobj).config
+        self.assertEqual(
+            [(vpn["name"], vpn["port"]) for vpn in config["wireguard"]],
+            [("wg0", 51820), ("wg1", 51821)],
+        )
+
     def test_parse_ignores_lines_without_assignment(self):
         native = """# wireguard config: wg0
 

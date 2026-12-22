@@ -6,7 +6,8 @@ from ...utils import sorted_dict
 from ..base.backend import BaseBackend
 from ..base.parser import BaseParser
 
-vpn_pattern = re.compile(r"^# wireguard config:\s", flags=re.MULTILINE)
+# the tunnel name must follow the marker on the same line
+vpn_pattern = re.compile(r"^# wireguard config:[ \t]*", flags=re.MULTILINE)
 config_pattern = re.compile(r"^([^\s]*) ?(.*)$")
 config_suffix = ".conf"
 # Wireguard uses an INI-like syntax: "[Interface]" appears once while
@@ -56,26 +57,31 @@ class WireguardParser(BaseParser):
     def parse_tar(self, tar):
         fileobj = tar.buffer if hasattr(tar, "buffer") else tar
         tar = tarfile.open(fileobj=fileobj)
-        text = ""
+        vpns = []
         for member in tar.getmembers():
+            if not member.isfile():
+                continue
             # archives created with "tar -C dir ." prefix members with "./"
             name = member.name[2:] if member.name.startswith("./") else member.name
             # tunnels are generated in the root of the archive,
             # additional files (eg: "etc/app.conf") are not tunnels
             if "/" in name or not name.endswith(config_suffix):
                 continue
-            text += "# wireguard config: {name}\n\n{contents}\n".format(
-                **{
-                    "name": name[: -len(config_suffix)],
-                    "contents": tar.extractfile(member).read().decode(),
-                }
-            )
-        return self.parse_text(text)
+            # each member is one tunnel named after its file, so markers
+            # and delimiters inside its contents are only comments
+            contents = tar.extractfile(member).read().decode()
+            name = name[: -len(config_suffix)]
+            vpns.append(self._get_config(f"{name}\n{self._normalize(contents)}"))
+        return {"wireguard": vpns}
+
+    @staticmethod
+    def _normalize(text):
+        return text.replace("\r\n", "\n")
 
     def _get_vpns(self, text):
         # additional files rendered after the delimiter are not
         # WireGuard configuration and must not be parsed as such
-        text = files_delimiter_pattern.split(text, 1)[0]
+        text = files_delimiter_pattern.split(self._normalize(text), 1)[0]
         results = re.split(vpn_pattern, text)
         # the tunnel name is only known from the "# wireguard config:"
         # marker, it cannot be inferred from a bare "[Interface]" block
@@ -86,10 +92,9 @@ class WireguardParser(BaseParser):
             )
         vpns = []
         for result in results[1:]:
-            result = result.strip()
-            if not result:
-                continue
-            vpns.append(self._get_config(result))
+            if not result.split("\n", 1)[0].strip():
+                raise ParseError('Missing tunnel name after "# wireguard config:"')
+            vpns.append(self._get_config(result.strip()))
         return {"wireguard": vpns}
 
     def _get_config(self, contents):
