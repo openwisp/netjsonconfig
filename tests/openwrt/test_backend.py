@@ -537,6 +537,97 @@ config wifi-iface 'wifi_wlan0'
                 ),
                 expected,
             )
+        with self.subTest("IPv6 server network"):
+            expected = self._get_wireguard_empty_configuration()
+            expected["interfaces"][0].update(
+                {
+                    "name": "wg",
+                    "private_key": "{{private_key}}",
+                    "addresses": [
+                        {
+                            "address": "fd00::2",
+                            "family": "ipv6",
+                            "mask": 128,
+                            "proto": "static",
+                        },
+                    ],
+                }
+            )
+            expected["wireguard_peers"][0].update(
+                {
+                    "allowed_ips": ["fd00::/64"],
+                    "endpoint_host": "2001:db8::1",
+                    "public_key": "server_public_key",
+                    "interface": "wg",
+                }
+            )
+            self.assertDictEqual(
+                OpenWrt.wireguard_auto_client(
+                    host="2001:db8::1",
+                    public_key="server_public_key",
+                    server={"name": "wg", "port": 51820},
+                    server_ip_network="fd00::/64",
+                    ip_address="fd00::2",
+                ),
+                expected,
+            )
+        with self.subTest("Invalid server network defaults to IPv4"):
+            expected = self._get_wireguard_empty_configuration()
+            expected["interfaces"][0].update(
+                {
+                    "name": "wg",
+                    "private_key": "{{private_key}}",
+                    "addresses": [
+                        {
+                            "address": "10.0.0.2",
+                            "family": "ipv4",
+                            "mask": 32,
+                            "proto": "static",
+                        },
+                    ],
+                }
+            )
+            expected["wireguard_peers"][0].update(
+                {
+                    "allowed_ips": ["not-a-cidr"],
+                    "endpoint_host": "0.0.0.0",
+                    "public_key": "server_public_key",
+                    "interface": "wg",
+                }
+            )
+            self.assertDictEqual(
+                OpenWrt.wireguard_auto_client(
+                    host="0.0.0.0",
+                    public_key="server_public_key",
+                    server={"name": "wg", "port": 51820},
+                    server_ip_network="not-a-cidr",
+                    ip_address="10.0.0.2",
+                ),
+                expected,
+            )
+
+    def test_wireguard_ipv6_address_schema_accepts_variable(self):
+        config = OpenWrt(
+            {
+                "interfaces": [
+                    {
+                        "name": "wg0",
+                        "type": "wireguard",
+                        "private_key": "{{pvt_key_x}}",
+                        "port": 51820,
+                        "addresses": [
+                            {
+                                "proto": "static",
+                                "family": "ipv6",
+                                "address": "{{ip_address_x}}",
+                                "mask": 128,
+                            }
+                        ],
+                    }
+                ]
+            }
+        )
+        config.validate()
 
     def test_vxlan_wireguard_auto_client(self):
         with self.subTest("No arguments provided"):

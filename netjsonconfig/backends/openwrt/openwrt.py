@@ -1,3 +1,5 @@
+import ipaddress
+
 from jsonschema import ValidationError as JsonSchemaError
 
 from ...exceptions import ValidationError
@@ -133,12 +135,24 @@ class OpenWrt(BaseBackend):
             ],
         }
         if data["client"]["ip_address"]:
+            family = "ipv4"
+            mask = 32
+            server_ip_network = kwargs.get("server_ip_network")
+            if server_ip_network:
+                try:
+                    network = ipaddress.ip_network(server_ip_network, strict=False)
+                except (TypeError, ValueError):
+                    pass
+                else:
+                    if network.version == 6:
+                        family = "ipv6"
+                        mask = 128
             config["interfaces"][0]["addresses"] = [
                 {
                     "proto": "static",
-                    "family": "ipv4",
+                    "family": family,
                     "address": data["client"]["ip_address"],
-                    "mask": 32,
+                    "mask": mask,
                 },
             ]
         return config
