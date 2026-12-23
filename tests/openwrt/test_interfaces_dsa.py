@@ -532,6 +532,32 @@ config interface 'eth0'
             with self.assertRaises(ValidationError):
                 o.render()
 
+        with self.subTest("Reject unresolved IPv4 mask on repeated render"):
+            o = OpenWrt(
+                {
+                    "general": {"hostname": "test-host"},
+                    "interfaces": [
+                        {
+                            "name": "eth0",
+                            "type": "ethernet",
+                            "addresses": [
+                                {
+                                    "address": "10.0.0.1",
+                                    "mask": "{{ mask }}",
+                                    "proto": "static",
+                                    "family": "ipv4",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            )
+            with self.assertRaises(ValidationError):
+                o.render()
+            self.assertIsNone(o.intermediate_data)
+            with self.assertRaises(ValidationError):
+                o.render()
+
     def test_render_dhcp(self):
         o = OpenWrt(
             {
