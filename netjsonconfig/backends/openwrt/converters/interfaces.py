@@ -2,6 +2,9 @@ from collections import OrderedDict
 from copy import deepcopy
 from ipaddress import ip_address, ip_interface
 
+from jsonschema import ValidationError as JsonSchemaError
+
+from ....exceptions import ValidationError
 from ....utils import merge_list
 from ..schema import schema
 from .base import OpenWrtConverter
@@ -156,7 +159,10 @@ class Interfaces(OpenWrtConverter):
         # do not use CIDR notation when using a single ipv4
         # see https://github.com/openwisp/netjsonconfig/issues/54
         if len(uci.get("ipaddr", [])) == 1:
-            network = ip_interface(uci["ipaddr"][0])
+            try:
+                network = ip_interface(uci["ipaddr"][0])
+            except ValueError as e:
+                raise ValidationError(JsonSchemaError(str(e))) from e
             uci["ipaddr"] = str(network.ip)
             uci["netmask"] = str(network.netmask)
         # do not use lists when using a single ipv6 address
