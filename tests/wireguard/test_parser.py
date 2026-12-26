@@ -450,6 +450,12 @@ PrivateKey = aFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg=
         vpn = Wireguard(native=native).config["wireguard"][0]
         self.assertEqual(vpn["peers"][0]["allowed_ips"], "10.0.0.2/32")
 
+    def test_parse_tar_non_utf8_member(self):
+        fileobj = self._tar([("wg0.conf", b"[Interface]\nPrivateKey = \xff\xfe\n")])
+        with self.assertRaises(ParseError) as context:
+            Wireguard(native=fileobj)
+        self.assertIn('"wg0.conf" is not UTF-8 text', context.exception.args[0])
+
     def test_parse_tar_skips_directories(self):
         native = "[Interface]\nAddress = 10.0.0.1/24\nListenPort = 51820\n"
         native += "PrivateKey = {}\n".format(self._key)

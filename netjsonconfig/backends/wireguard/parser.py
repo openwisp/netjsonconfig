@@ -69,7 +69,12 @@ class WireguardParser(BaseParser):
                 continue
             # each member is one tunnel named after its file, so markers
             # and delimiters inside its contents are only comments
-            contents = tar.extractfile(member).read().decode()
+            try:
+                contents = tar.extractfile(member).read().decode()
+            except UnicodeDecodeError as error:
+                raise ParseError(
+                    'WireGuard configuration "{}" is not UTF-8 text'.format(member.name)
+                ) from error
             name = name[: -len(config_suffix)]
             vpns.append(self._get_config(f"{name}\n{self._normalize(contents)}"))
         return {"wireguard": vpns}
