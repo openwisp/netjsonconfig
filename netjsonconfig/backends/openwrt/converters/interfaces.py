@@ -41,6 +41,8 @@ class Interfaces(OpenWrtConverter):
         "8021ad",
     ]
 
+    _dns_keys = {"dns": "dns_servers", "dns_search": "dns_search"}
+
     def __init__(self, backend):
         super().__init__(backend)
         self._device_config = {}
@@ -58,6 +60,32 @@ class Interfaces(OpenWrtConverter):
             and interface.get("ifname", interface.get("device"))
             not in self._bridge_vlan_config_uci
         )
+
+    @classmethod
+    def should_run_forward(cls, config):
+        keys = (cls.netjson_key, *cls._dns_keys.values())
+        return any(config.get(key) for key in keys)
+
+    def to_intermediate(self):
+        if self.netjson.get("interfaces"):
+            return super().to_intermediate()
+        interface = self.__get_dns_interface()
+        for uci_key, netjson_key in self._dns_keys.items():
+            if self.netjson.get(netjson_key):
+                interface[uci_key] = " ".join(self.netjson[netjson_key])
+        return OrderedDict(network=[self.sorted_dict(interface)])
+
+    def __get_dns_interface(self):
+        """
+        returns the interface which holds the DNS settings
+        when the configuration does not define any interface
+        """
+        return {
+            ".type": "interface",
+            ".name": "dns",
+            "device" if self.dsa else "ifname": "lo",
+            "proto": "none",
+        }
 
     def to_intermediate_loop(self, block, result, index=None):
         uci_name = self._get_uci_name(block.get("network") or block["name"])
@@ -619,6 +647,9 @@ class Interfaces(OpenWrtConverter):
                 if _name != "globals":
                     result["general"]["globals_id"] = _name
         elif _type == "interface":
+            if self.__is_dns_interface(block):
+                self.__netjson_dns(block, result)
+                return result
             if self.dsa:
                 block = self.__netjson_dsa_interface(block)
             if (
@@ -961,9 +992,12 @@ class Interfaces(OpenWrtConverter):
         else:
             return None
 
+    def __is_dns_interface(self, block):
+        options = {k: v for k, v in block.items() if k not in self._dns_keys}
+        return options != block and options == self.__get_dns_interface()
+
     def __netjson_dns(self, interface, result):
-        key_mapping = {"dns": "dns_servers", "dns_search": "dns_search"}
-        for uci_key, netjson_key in key_mapping.items():
+        for uci_key, netjson_key in self._dns_keys.items():
             if uci_key not in interface:
                 continue
             items = interface.pop(uci_key)
