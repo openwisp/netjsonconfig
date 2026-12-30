@@ -145,6 +145,7 @@ class Interfaces(OpenWrtConverter):
                 uci_key = "gateway" if family == "ipv4" else "ip6gw"
                 interface[uci_key] = address["gateway"]
             # static
+            self.__validate_resolved_mask(address)
             address_key = "ipaddr" if family == "ipv4" else "ip6addr"
             static.setdefault(address_key, [])
             static[address_key].append("{address}/{mask}".format(**address))
@@ -171,12 +172,23 @@ class Interfaces(OpenWrtConverter):
             uci["ip6addr"] = uci["ip6addr"][0]
         return uci
 
+    def __validate_resolved_mask(self, address):
+        mask = address.get("mask")
+        if isinstance(mask, str) and not (mask.isascii() and mask.isdigit()):
+            raise ValidationError(
+                JsonSchemaError(
+                    f"Unresolved mask variable '{mask}' for address "
+                    f"'{address['address']}'"
+                )
+            )
+
     def __intermediate_wireguard_addresses(self, interface):
         addresses = interface.pop("addresses")
         address_list = []
         for address_dict in addresses:
             address = address_dict["address"]
             if "mask" in address_dict:
+                self.__validate_resolved_mask(address_dict)
                 address = f'{address}/{address_dict["mask"]}'
             address_list.append(address)
         static = {"addresses": address_list, "proto": "wireguard"}

@@ -279,6 +279,32 @@ config interface 'wg0'
                 with self.assertRaises(ValidationError):
                     o.validate()
 
+        with self.subTest("Reject unresolved WireGuard masks on render"):
+            for family, address in (("ipv4", "10.0.0.3"), ("ipv6", "fd00::1")):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                "name": "wg0",
+                                "type": "wireguard",
+                                "private_key": "sGQitlaWF8LJjmNJOPoQkm9BVAtMtdfwpFT6zLSixlQ=",
+                                "port": 51820,
+                                "addresses": [
+                                    {
+                                        "proto": "static",
+                                        "family": family,
+                                        "address": address,
+                                        "mask": "{{ mask }}",
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+                o.validate()
+                with self.assertRaises(ValidationError):
+                    o.render()
+
     def test_render_wireguard_peer(self):
         o = OpenWrt(
             {

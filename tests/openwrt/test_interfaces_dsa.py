@@ -558,6 +558,58 @@ config interface 'eth0'
             with self.assertRaises(ValidationError):
                 o.render()
 
+        with self.subTest("Reject unresolved IPv6 mask on render"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "eth0",
+                            "type": "ethernet",
+                            "addresses": [
+                                {
+                                    "address": "fd87::2",
+                                    "mask": "{{ mask }}",
+                                    "proto": "static",
+                                    "family": "ipv6",
+                                }
+                            ],
+                        }
+                    ]
+                }
+            )
+            o.validate()
+            with self.assertRaises(ValidationError):
+                o.render()
+
+        with self.subTest("Reject unresolved multi-address IPv4 mask on render"):
+            o = OpenWrt(
+                {
+                    "interfaces": [
+                        {
+                            "name": "eth0",
+                            "type": "ethernet",
+                            "addresses": [
+                                {
+                                    "address": "10.0.0.1",
+                                    "mask": 24,
+                                    "proto": "static",
+                                    "family": "ipv4",
+                                },
+                                {
+                                    "address": "10.0.0.2",
+                                    "mask": "{{ mask }}",
+                                    "proto": "static",
+                                    "family": "ipv4",
+                                },
+                            ],
+                        }
+                    ]
+                }
+            )
+            o.validate()
+            with self.assertRaises(ValidationError):
+                o.render()
+
     def test_render_dhcp(self):
         o = OpenWrt(
             {
