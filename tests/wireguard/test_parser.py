@@ -455,6 +455,10 @@ PrivateKey = aFdbnuYr7rVVt3rIzDQHIjJvl3Z9IrDM1W/0oBYPThg=
         with self.assertRaises(ParseError) as context:
             Wireguard(native=fileobj)
         self.assertIn('"wg0.conf" is not UTF-8 text', context.exception.args[0])
+        self.assertEqual(
+            str(context.exception),
+            'ParseError WireGuard configuration "wg0.conf" is not UTF-8 text',
+        )
 
     def test_parse_tar_skips_directories(self):
         native = "[Interface]\nAddress = 10.0.0.1/24\nListenPort = 51820\n"
