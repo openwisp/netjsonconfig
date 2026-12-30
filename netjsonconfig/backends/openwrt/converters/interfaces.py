@@ -160,10 +160,7 @@ class Interfaces(OpenWrtConverter):
         # do not use CIDR notation when using a single ipv4
         # see https://github.com/openwisp/netjsonconfig/issues/54
         if len(uci.get("ipaddr", [])) == 1:
-            try:
-                network = ip_interface(uci["ipaddr"][0])
-            except ValueError as e:
-                raise ValidationError(JsonSchemaError(str(e))) from e
+            network = ip_interface(uci["ipaddr"][0])
             uci["ipaddr"] = str(network.ip)
             uci["netmask"] = str(network.netmask)
         # do not use lists when using a single ipv6 address

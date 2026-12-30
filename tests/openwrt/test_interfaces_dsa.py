@@ -412,6 +412,41 @@ config interface 'eth0'
 """)
             self.assertEqual(o.render(), expected)
 
+        with self.subTest("Render IPv4 with integer mask variable and legacy dsa"):
+            for mask_value, dsa, link_option in (
+                (24, True, "device"),
+                (24, False, "ifname"),
+            ):
+                o = OpenWrt(
+                    {
+                        "interfaces": [
+                            {
+                                "name": "eth0",
+                                "type": "ethernet",
+                                "addresses": [
+                                    {
+                                        "address": "10.0.0.1",
+                                        "mask": "{{ mask }}",
+                                        "proto": "static",
+                                        "family": "ipv4",
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                    context={"mask": mask_value},
+                    dsa=dsa,
+                )
+                expected = self._tabs(f"""package network
+
+config interface 'eth0'
+    option {link_option} 'eth0'
+    option ipaddr '10.0.0.1'
+    option netmask '255.255.255.0'
+    option proto 'static'
+""")
+                self.assertEqual(o.render(), expected)
+
         with self.subTest("Render IPv6 with mask variable"):
             o = OpenWrt(
                 {
