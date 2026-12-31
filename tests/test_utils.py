@@ -74,6 +74,29 @@ class TestUtils(unittest.TestCase):
         self.assertEqual(evaluate_vars("{{ tz }}", {"tz": "UTC"}), "UTC")
         self.assertEqual(evaluate_vars("tz: {{ tz }}", {"tz": "UTC"}), "tz: UTC")
 
+
+    def test_evaluate_vars_backslashes(self):
+        self.assertEqual(
+            evaluate_vars("key={{ k }}", {"k": r"C:\new"}),
+            r"key=C:\new",
+        )
+        self.assertEqual(
+            evaluate_vars("key={{ k }}", {"k": r"ab\1c"}),
+            r"key=ab\1c",
+        )
+        self.assertEqual(
+            evaluate_vars("key={{ k }}", {"k": r"x\dy"}),
+            r"key=x\dy",
+        )
+        self.assertEqual(
+            evaluate_vars("key={{ k }}", {"k": r"\g<0>"}),
+            r"key=\g<0>",
+        )
+        self.assertEqual(
+            evaluate_vars("a={{ a }}, b={{ b }}", {"a": r"p\1", "b": r"q\dz"}),
+            r"a=p\1, b=q\dz",
+        )
+
     def test_evaluate_vars_missing(self):
         self.assertEqual(evaluate_vars("{{ tz }}"), "{{ tz }}")
         self.assertEqual(evaluate_vars("tz: {{ tz }}"), "tz: {{ tz }}")
