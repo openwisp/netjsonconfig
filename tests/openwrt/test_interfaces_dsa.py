@@ -1452,12 +1452,17 @@ config interface 'eth0'
         self.assertIn("config route 'dns'", o.render())
 
     def test_parse_dns_interface_with_other_options(self):
-        for options in ("", "    option dns '8.8.8.8'\n    option metric '5'\n"):
+        cases = (
+            "    option device 'lo'\n",
+            "    option device 'lo'\n    option dns '8.8.8.8'\n    option metric '5'\n",
+            "    option device 'eth1'\n    option dns '8.8.8.8'\n    option ifname 'lo'\n",
+        )
+        for options in cases:
             with self.subTest(options=options):
                 o = OpenWrt(
                     native=self._tabs(
                         "package network\n\nconfig interface 'global_dns'\n"
-                        f"    option device 'lo'\n    option proto 'none'\n{options}"
+                        f"    option proto 'none'\n{options}"
                     )
                 )
                 self.assertEqual(o.config["interfaces"][0]["network"], "global_dns")

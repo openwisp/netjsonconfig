@@ -994,7 +994,7 @@ class Interfaces(OpenWrtConverter):
         if options == block:
             return False
         # the native configuration can use either the new or the old syntax
-        if "ifname" in options:
+        if "ifname" in options and "device" not in options:
             options["device"] = options.pop("ifname")
         return options == self._dns_interface
 
