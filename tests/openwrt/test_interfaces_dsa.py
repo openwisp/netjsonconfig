@@ -1412,7 +1412,7 @@ config interface 'eth0'
         for netjson, options in cases:
             with self.subTest(netjson=netjson):
                 expected = self._tabs(
-                    "package network\n\nconfig interface 'dns'\n"
+                    "package network\n\nconfig interface 'global_dns'\n"
                     f"    option device 'lo'\n{options}    option proto 'none'\n"
                 )
                 self.assertEqual(OpenWrt(netjson).render(), expected)
@@ -1429,18 +1429,38 @@ config interface 'eth0'
         netjson = {"dns_servers": ["8.8.8.8"]}
         o = OpenWrt(netjson, dsa=False)
         self.assertIn("option ifname 'lo'", o.render())
-        self.assertEqual(OpenWrt(native=o.render(), dsa=False).config, netjson)
+        for dsa in (True, False):
+            with self.subTest(dsa=dsa):
+                self.assertEqual(OpenWrt(native=o.render(), dsa=dsa).config, netjson)
+
+    def test_dns_without_interfaces_and_route_named_dns(self):
+        o = OpenWrt(
+            {
+                "dns_servers": ["8.8.8.8"],
+                "routes": [
+                    {
+                        "name": "dns",
+                        "device": "wan",
+                        "destination": "10.0.0.0/8",
+                        "next": "192.168.1.1",
+                        "cost": 0,
+                    }
+                ],
+            }
+        )
+        self.assertIn("config interface 'global_dns'", o.render())
+        self.assertIn("config route 'dns'", o.render())
 
     def test_parse_dns_interface_with_other_options(self):
         for options in ("", "    option dns '8.8.8.8'\n    option metric '5'\n"):
             with self.subTest(options=options):
                 o = OpenWrt(
                     native=self._tabs(
-                        "package network\n\nconfig interface 'dns'\n"
+                        "package network\n\nconfig interface 'global_dns'\n"
                         f"    option device 'lo'\n    option proto 'none'\n{options}"
                     )
                 )
-                self.assertEqual(o.config["interfaces"][0]["network"], "dns")
+                self.assertEqual(o.config["interfaces"][0]["network"], "global_dns")
 
     def test_dns_dhcpv4_ignored(self):
         o = OpenWrt(

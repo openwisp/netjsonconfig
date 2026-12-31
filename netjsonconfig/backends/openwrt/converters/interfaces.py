@@ -42,6 +42,13 @@ class Interfaces(OpenWrtConverter):
     ]
 
     _dns_keys = {"dns": "dns_servers", "dns_search": "dns_search"}
+    # holds the DNS settings when the configuration does not define any interface
+    _dns_interface = {
+        ".type": "interface",
+        ".name": "global_dns",
+        "device": "lo",
+        "proto": "none",
+    }
 
     def __init__(self, backend):
         super().__init__(backend)
@@ -69,23 +76,13 @@ class Interfaces(OpenWrtConverter):
     def to_intermediate(self):
         if self.netjson.get("interfaces"):
             return super().to_intermediate()
-        interface = self.__get_dns_interface()
+        interface = self._dns_interface.copy()
+        if not self.dsa:
+            interface["ifname"] = interface.pop("device")
         for uci_key, netjson_key in self._dns_keys.items():
             if self.netjson.get(netjson_key):
                 interface[uci_key] = " ".join(self.netjson[netjson_key])
         return OrderedDict(network=[self.sorted_dict(interface)])
-
-    def __get_dns_interface(self):
-        """
-        returns the interface which holds the DNS settings
-        when the configuration does not define any interface
-        """
-        return {
-            ".type": "interface",
-            ".name": "dns",
-            "device" if self.dsa else "ifname": "lo",
-            "proto": "none",
-        }
 
     def to_intermediate_loop(self, block, result, index=None):
         uci_name = self._get_uci_name(block.get("network") or block["name"])
@@ -994,7 +991,12 @@ class Interfaces(OpenWrtConverter):
 
     def __is_dns_interface(self, block):
         options = {k: v for k, v in block.items() if k not in self._dns_keys}
-        return options != block and options == self.__get_dns_interface()
+        if options == block:
+            return False
+        # the native configuration can use either the new or the old syntax
+        if "ifname" in options:
+            options["device"] = options.pop("ifname")
+        return options == self._dns_interface
 
     def __netjson_dns(self, interface, result):
         for uci_key, netjson_key in self._dns_keys.items():

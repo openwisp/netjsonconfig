@@ -533,7 +533,7 @@ existing network configuration:
 
     package network
 
-    config interface 'dns'
+    config interface 'global_dns'
             option device 'lo'
             option dns '10.11.12.13 8.8.8.8'
             option proto 'none'
