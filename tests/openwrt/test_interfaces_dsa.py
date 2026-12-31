@@ -1453,11 +1453,19 @@ config interface 'eth0'
 
     def test_parse_dns_interface_with_other_options(self):
         cases = (
-            "    option device 'lo'\n",
-            "    option device 'lo'\n    option dns '8.8.8.8'\n    option metric '5'\n",
-            "    option device 'eth1'\n    option dns '8.8.8.8'\n    option ifname 'lo'\n",
+            ("    option device 'lo'\n", {}),
+            (
+                "    option device 'lo'\n    option dns '8.8.8.8'\n"
+                "    option metric '5'\n",
+                {"metric": "5"},
+            ),
+            (
+                "    option device 'eth1'\n    option dns '8.8.8.8'\n"
+                "    option ifname 'lo'\n",
+                {"device": "eth1"},
+            ),
         )
-        for options in cases:
+        for options, expected in cases:
             with self.subTest(options=options):
                 o = OpenWrt(
                     native=self._tabs(
@@ -1465,7 +1473,17 @@ config interface 'eth0'
                         f"    option proto 'none'\n{options}"
                     )
                 )
-                self.assertEqual(o.config["interfaces"][0]["network"], "global_dns")
+                self.assertEqual(
+                    o.config["interfaces"],
+                    [
+                        {
+                            "network": "global_dns",
+                            "name": "lo",
+                            "type": "loopback",
+                            **expected,
+                        }
+                    ],
+                )
 
     def test_dns_dhcpv4_ignored(self):
         o = OpenWrt(
