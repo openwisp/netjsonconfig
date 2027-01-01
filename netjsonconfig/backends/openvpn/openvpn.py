@@ -1,4 +1,5 @@
 from ...schema import X509_FILE_MODE
+from ...utils import var_pattern
 from ..base.backend import BaseVpnBackend
 from . import converters
 from .parser import OpenVpnParser, config_suffix, vpn_pattern
@@ -19,6 +20,10 @@ class OpenVpn(BaseVpnBackend):
     # BaseVpnBackend attributes
     vpn_pattern = vpn_pattern
     config_suffix = config_suffix
+
+    def validate(self):
+        super().validate()
+        converters.OpenVpn.validate_tls_crypt(self.config)
 
     @classmethod
     def auto_client(
@@ -79,17 +84,7 @@ class OpenVpn(BaseVpnBackend):
         # remote_cert_tls
         remote_cert_tls = {None: "", "": "", "client": "server"}
         client["remote_cert_tls"] = remote_cert_tls[server.get("remote_cert_tls")]
-        tls_auth = server.get("tls_auth")
-        if tls_auth:
-            if len(tls_auth.strip().split(" ")) == 2:
-                # The field contains path to auth key and direction.
-                # auto_client does not support such format.
-                pass
-            else:
-                # The TLS Auth key is present in the field.
-                # Copy the TLS Auth key. Convertor will handle
-                # parsing it into file.
-                client["tls_auth"] = tls_auth
+        cls._auto_client_tls_keys(client, server)
         copy_keys = [
             "name",
             "dev_type",
@@ -143,6 +138,27 @@ class OpenVpn(BaseVpnBackend):
             key_contents,
         )
         return {"openvpn": [client], "files": files}
+
+    @classmethod
+    def _auto_client_tls_keys(cls, client, server):
+        """
+        copies the TLS Auth and TLS Crypt keys of the server to the client
+        when the fields contain the keys themselves (the converter will
+        handle writing them to files); paths are not copied because
+        auto_client does not support such format;
+        a TLS Crypt key supplied as a context variable is copied as is,
+        so it is resolved when the client configuration is rendered
+        produces side effects in ``client`` dictionary
+        """
+        tls_auth = server.get("tls_auth")
+        if tls_auth and len(tls_auth.strip().split(" ")) != 2:
+            client["tls_auth"] = tls_auth
+        tls_crypt = server.get("tls_crypt")
+        if tls_crypt and (
+            converters.OpenVpn.is_tls_crypt_key(tls_crypt)
+            or var_pattern.fullmatch(tls_crypt.strip())
+        ):
+            client["tls_crypt"] = tls_crypt
 
     @classmethod
     def _auto_client_files(
