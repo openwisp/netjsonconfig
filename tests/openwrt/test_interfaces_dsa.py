@@ -1457,17 +1457,25 @@ config interface 'eth0'
         self.assertNotIn("interfaces", config)
 
     def test_dns_interface_round_trip(self):
+        wireless = (
+            "package wireless\n\nconfig wifi-iface 'wifi_wlan0'\n"
+            "    option device 'radio0'\n    option ifname 'wlan0'\n"
+            "    option mode 'ap'\n    option network 'lan'\n"
+            "    option ssid 'test'\n"
+        )
+        interfaces = (
+            "config interface 'loopback'\n    option device 'lo'\n"
+            "    option ipaddr '127.0.0.1'\n    option netmask '255.0.0.0'\n"
+            "    option proto 'static'\n\nconfig interface 'wan'\n"
+            "    option device 'eth0'\n    option proto 'dhcp'\n\n"
+        )
         dns_interface = (
             "config interface 'global_dns'\n    option device 'lo'\n"
             "    option dns '8.8.8.8'\n    option proto 'none'\n"
         )
         cases = {
-            "dhcp": f"package network\n\n{dns_interface}\nconfig interface 'wan'\n"
-            "    option device 'eth0'\n    option proto 'dhcp'\n",
-            "wireless": "package wireless\n\nconfig wifi-iface 'wifi_wlan0'\n"
-            "    option device 'radio0'\n    option ifname 'wlan0'\n"
-            "    option mode 'ap'\n    option network 'lan'\n"
-            f"    option ssid 'test'\n\npackage network\n\n{dns_interface}",
+            "wireless": f"{wireless}\npackage network\n\n{dns_interface}",
+            "all": f"package network\n\n{interfaces}{dns_interface}\n{wireless}",
         }
         for name, native in cases.items():
             with self.subTest(name):

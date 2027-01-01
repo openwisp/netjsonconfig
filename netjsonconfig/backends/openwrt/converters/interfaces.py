@@ -531,8 +531,7 @@ class Interfaces(OpenWrtConverter):
         4. Parse remaining ``interface`` blocks (including VLAN interfaces).
         """
 
-        # DNS settings can be global only if no other interface is defined,
-        # otherwise they would be lost when converting back to UCI
+        # DNS settings can be global only if no other interface is defined
         self._dns_only = all(
             self.__is_dns_interface(block)
             for block in self.intermediate_data[self.intermediate_key]
@@ -635,9 +634,15 @@ class Interfaces(OpenWrtConverter):
                 if _name != "globals":
                     result["general"]["globals_id"] = _name
         elif _type == "interface":
-            is_dns = self.__is_dns_interface(block)
-            if is_dns and self._dns_only:
-                self.__netjson_dns(block, result)
+            if self.__is_dns_interface(block):
+                if self._dns_only:
+                    self.__netjson_dns(block, result)
+                else:
+                    # Use a custom block, because global settings may be ignored by
+                    # the other interfaces and "lo" is also used by the loopback
+                    block["config_name"] = block.pop(".type")
+                    block["config_value"] = block.pop(".name")
+                    result.setdefault("network", []).append(block)
                 return result
             if self.dsa:
                 block = self.__netjson_dsa_interface(block)
@@ -648,8 +653,7 @@ class Interfaces(OpenWrtConverter):
             ):
                 interface = self.__netjson_interface(block)
                 if interface:
-                    if not is_dns:
-                        self.__netjson_dns(interface, result)
+                    self.__netjson_dns(interface, result)
                     result.setdefault("interfaces", [])
                     result["interfaces"].append(interface)
         return result
