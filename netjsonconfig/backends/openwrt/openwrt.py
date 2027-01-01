@@ -31,6 +31,7 @@ class OpenWrt(BaseBackend):
         converters.WireguardPeers,
         converters.ZeroTier,
         converters.Default,
+        converters.Dns,
     ]
     parser = OpenWrtParser
     renderer = OpenWrtRenderer

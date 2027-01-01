@@ -42,7 +42,7 @@ class Interfaces(OpenWrtConverter):
     ]
 
     _dns_keys = {"dns": "dns_servers", "dns_search": "dns_search"}
-    # holds the DNS settings when the configuration does not define any interface
+    # holds the DNS settings when no other interface is generated, see ``Dns``
     _dns_interface = {
         ".type": "interface",
         ".name": "global_dns",
@@ -67,22 +67,6 @@ class Interfaces(OpenWrtConverter):
             and interface.get("ifname", interface.get("device"))
             not in self._bridge_vlan_config_uci
         )
-
-    @classmethod
-    def should_run_forward(cls, config):
-        keys = (cls.netjson_key, *cls._dns_keys.values())
-        return any(config.get(key) for key in keys)
-
-    def to_intermediate(self):
-        if self.netjson.get("interfaces"):
-            return super().to_intermediate()
-        interface = self._dns_interface.copy()
-        if not self.dsa:
-            interface["ifname"] = interface.pop("device")
-        for uci_key, netjson_key in self._dns_keys.items():
-            if self.netjson.get(netjson_key):
-                interface[uci_key] = " ".join(self.netjson[netjson_key])
-        return OrderedDict(network=[self.sorted_dict(interface)])
 
     def to_intermediate_loop(self, block, result, index=None):
         uci_name = self._get_uci_name(block.get("network") or block["name"])
@@ -547,6 +531,13 @@ class Interfaces(OpenWrtConverter):
         4. Parse remaining ``interface`` blocks (including VLAN interfaces).
         """
 
+        # DNS settings can be global only if no other interface is defined,
+        # otherwise they would be lost when converting back to UCI
+        self._dns_only = all(
+            self.__is_dns_interface(block)
+            for block in self.intermediate_data[self.intermediate_key]
+            if block[".type"] == "interface"
+        )
         result = OrderedDict()
         # Parse device blocks
         result = self.__process_blocks(
@@ -644,7 +635,8 @@ class Interfaces(OpenWrtConverter):
                 if _name != "globals":
                     result["general"]["globals_id"] = _name
         elif _type == "interface":
-            if self.__is_dns_interface(block):
+            is_dns = self.__is_dns_interface(block)
+            if is_dns and self._dns_only:
                 self.__netjson_dns(block, result)
                 return result
             if self.dsa:
@@ -656,7 +648,8 @@ class Interfaces(OpenWrtConverter):
             ):
                 interface = self.__netjson_interface(block)
                 if interface:
-                    self.__netjson_dns(interface, result)
+                    if not is_dns:
+                        self.__netjson_dns(interface, result)
                     result.setdefault("interfaces", [])
                     result["interfaces"].append(interface)
         return result
@@ -996,6 +989,7 @@ class Interfaces(OpenWrtConverter):
         # the native configuration can use either the new or the old syntax
         if "ifname" in options and "device" not in options:
             options["device"] = options.pop("ifname")
+        options[".name"] = options[".name"].rstrip("_")
         return options == self._dns_interface
 
     def __netjson_dns(self, interface, result):

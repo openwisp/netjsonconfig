@@ -519,8 +519,9 @@ Will return the following UCI output:
             option device 'eth1.31'
             option proto 'none'
 
-If no interface is defined, these values are added to a dedicated
-interface, eg:
+If the configuration does not generate any interface (for example, it
+defines none, or only wireless interfaces without addresses), these values
+are added to a dedicated interface, eg:
 
 .. code-block:: python
 

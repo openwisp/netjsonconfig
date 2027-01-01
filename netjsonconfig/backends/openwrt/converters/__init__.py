@@ -1,4 +1,5 @@
 from .default import Default
+from .dns import Dns
 from .general import General
 from .interfaces import Interfaces
 from .led import Led
@@ -14,6 +15,7 @@ from .zerotier import ZeroTier
 
 __all__ = [
     "Default",
+    "Dns",
     "Interfaces",
     "General",
     "Led",
