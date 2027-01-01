@@ -41,6 +41,15 @@ class Interfaces(OpenWrtConverter):
         "8021ad",
     ]
 
+    _dns_keys = {"dns": "dns_servers", "dns_search": "dns_search"}
+    # holds the DNS settings when no other interface is generated, see ``Dns``
+    _dns_interface = {
+        ".type": "interface",
+        ".name": "global_dns",
+        "device": "lo",
+        "proto": "none",
+    }
+
     def __init__(self, backend):
         super().__init__(backend)
         self._device_config = {}
@@ -522,6 +531,12 @@ class Interfaces(OpenWrtConverter):
         4. Parse remaining ``interface`` blocks (including VLAN interfaces).
         """
 
+        # DNS settings can be global only if no other interface is defined
+        self._dns_only = all(
+            self.__is_dns_interface(block)
+            for block in self.intermediate_data[self.intermediate_key]
+            if block[".type"] == "interface"
+        )
         result = OrderedDict()
         # Parse device blocks
         result = self.__process_blocks(
@@ -619,6 +634,16 @@ class Interfaces(OpenWrtConverter):
                 if _name != "globals":
                     result["general"]["globals_id"] = _name
         elif _type == "interface":
+            if self.__is_dns_interface(block):
+                if self._dns_only:
+                    self.__netjson_dns(block, result)
+                else:
+                    # Use a custom block, because global settings may be ignored by
+                    # the other interfaces and "lo" is also used by the loopback
+                    block["config_name"] = block.pop(".type")
+                    block["config_value"] = block.pop(".name")
+                    result.setdefault("network", []).append(block)
+                return result
             if self.dsa:
                 block = self.__netjson_dsa_interface(block)
             if (
@@ -961,9 +986,18 @@ class Interfaces(OpenWrtConverter):
         else:
             return None
 
+    def __is_dns_interface(self, block):
+        options = {k: v for k, v in block.items() if k not in self._dns_keys}
+        if options == block:
+            return False
+        # the native configuration can use either the new or the old syntax
+        if "ifname" in options and "device" not in options:
+            options["device"] = options.pop("ifname")
+        options[".name"] = options[".name"].rstrip("_")
+        return options == self._dns_interface
+
     def __netjson_dns(self, interface, result):
-        key_mapping = {"dns": "dns_servers", "dns_search": "dns_search"}
-        for uci_key, netjson_key in key_mapping.items():
+        for uci_key, netjson_key in self._dns_keys.items():
             if uci_key not in interface:
                 continue
             items = interface.pop(uci_key)

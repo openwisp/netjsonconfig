@@ -1400,6 +1400,111 @@ config interface 'eth0'
         o = OpenWrt(native=native)
         self.assertEqual(o.config, self._dns_netjson)
 
+    def test_dns_without_interfaces(self):
+        cases = (
+            (
+                {"dns_servers": ["8.8.8.8", "8.8.4.4"], "dns_search": ["lan"]},
+                "    option dns '8.8.8.8 8.8.4.4'\n    option dns_search 'lan'\n",
+            ),
+            ({"dns_servers": ["8.8.8.8"]}, "    option dns '8.8.8.8'\n"),
+            ({"dns_search": ["lan"]}, "    option dns_search 'lan'\n"),
+        )
+        for netjson, options in cases:
+            with self.subTest(netjson=netjson):
+                expected = self._tabs(
+                    "package network\n\nconfig interface 'global_dns'\n"
+                    f"    option device 'lo'\n{options}    option proto 'none'\n"
+                )
+                self.assertEqual(OpenWrt(netjson).render(), expected)
+                self.assertEqual(
+                    OpenWrt({**netjson, "interfaces": []}).render(), expected
+                )
+                self.assertEqual(OpenWrt(native=expected).config, netjson)
+
+    def test_empty_dns_without_interfaces(self):
+        o = OpenWrt({"dns_servers": [], "dns_search": [], "interfaces": []})
+        self.assertEqual(o.render(), "")
+
+    def test_dns_without_interfaces_legacy(self):
+        netjson = {"dns_servers": ["8.8.8.8"]}
+        o = OpenWrt(netjson, dsa=False)
+        self.assertIn("option ifname 'lo'", o.render())
+        for dsa in (True, False):
+            with self.subTest(dsa=dsa):
+                self.assertEqual(OpenWrt(native=o.render(), dsa=dsa).config, netjson)
+
+    def test_dns_interface_name_conflict(self):
+        route = {
+            "name": "global_dns",
+            "device": "wan",
+            "destination": "10.0.0.0/8",
+            "next": "192.168.1.1",
+            "cost": 0,
+        }
+        custom_route = {
+            "config_name": "route",
+            "config_value": "global_dns_",
+            "interface": "wan",
+            "target": "10.1.0.0/16",
+        }
+        netjson = {"dns_servers": ["8.8.8.8"], "routes": [route]}
+        output = OpenWrt({**netjson, "network": [custom_route]}).render()
+        self.assertIn("config route 'global_dns'", output)
+        self.assertIn("config route 'global_dns_'", output)
+        self.assertIn("config interface 'global_dns__'", output)
+        config = OpenWrt(native=output).config
+        self.assertEqual(config["dns_servers"], ["8.8.8.8"])
+        self.assertNotIn("interfaces", config)
+
+    def test_dns_interface_round_trip(self):
+        wireless = (
+            "package wireless\n\nconfig wifi-iface 'wifi_wlan0'\n"
+            "    option device 'radio0'\n    option ifname 'wlan0'\n"
+            "    option mode 'ap'\n    option network 'lan'\n"
+            "    option ssid 'test'\n"
+        )
+        interfaces = (
+            "config interface 'loopback'\n    option device 'lo'\n"
+            "    option ipaddr '127.0.0.1'\n    option netmask '255.0.0.0'\n"
+            "    option proto 'static'\n\nconfig interface 'wan'\n"
+            "    option device 'eth0'\n    option proto 'dhcp'\n\n"
+        )
+        dns_interface = (
+            "config interface 'global_dns'\n    option device 'lo'\n"
+            "    option dns '8.8.8.8'\n    option proto 'none'\n"
+        )
+        cases = {
+            "wireless": f"{wireless}\npackage network\n\n{dns_interface}",
+            "all": f"package network\n\n{interfaces}{dns_interface}\n{wireless}",
+        }
+        for name, native in cases.items():
+            with self.subTest(name):
+                native = self._tabs(native)
+                config = OpenWrt(native=native).config
+                self.assertEqual(OpenWrt(config).render(), native)
+
+    def test_parse_dns_interface_with_other_options(self):
+        interface = {"network": "global_dns", "name": "lo", "type": "loopback"}
+        dns = "    option dns '8.8.8.8'\n"
+        cases = (
+            ("    option device 'lo'\n", {}),
+            (f"    option device 'lo'\n{dns}    option metric '5'\n", {"metric": "5"}),
+            (
+                f"    option device 'eth1'\n{dns}    option ifname 'lo'\n",
+                {"device": "eth1"},
+            ),
+        )
+        for options, expected in cases:
+            with self.subTest(options=options):
+                native = self._tabs(
+                    "package network\n\nconfig interface 'global_dns'\n"
+                    f"    option proto 'none'\n{options}"
+                )
+                self.assertEqual(
+                    OpenWrt(native=native).config["interfaces"],
+                    [{**interface, **expected}],
+                )
+
     def test_dns_dhcpv4_ignored(self):
         o = OpenWrt(
             {

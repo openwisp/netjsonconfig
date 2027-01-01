@@ -519,6 +519,26 @@ Will return the following UCI output:
             option device 'eth1.31'
             option proto 'none'
 
+If the configuration does not generate any interface (for example, it
+defines none, or only wireless interfaces without addresses), these values
+are added to a dedicated interface, eg:
+
+.. code-block:: python
+
+    {"dns_servers": ["10.11.12.13", "8.8.8.8"]}
+
+Will return the following UCI output, which must be merged into the
+existing network configuration:
+
+::
+
+    package network
+
+    config interface 'global_dns'
+            option device 'lo'
+            option dns '10.11.12.13 8.8.8.8'
+            option proto 'none'
+
 DHCP ipv6 ethernet interface
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
