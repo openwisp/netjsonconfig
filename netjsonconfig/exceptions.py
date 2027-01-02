@@ -55,4 +55,7 @@ class ParseError(NetJsonConfigException):
     Error while parsing native configuration
     """
 
-    pass
+    def __str__(self):
+        # parse errors carry a plain message, not schema validation details
+        message = self.args[0] if self.args else ""
+        return "%s %s" % (self.__class__.__name__, message)
