@@ -2,6 +2,8 @@ import copy
 import tarfile
 import unittest
 
+from jsonschema import Draft4Validator
+
 from netjsonconfig import OpenVpn
 from netjsonconfig.exceptions import ValidationError
 
@@ -1513,3 +1515,56 @@ tls-server
         # comp-lzo adaptive is rendered; compress "" is dropped (falsy) by converter
         self.assertIn("comp-lzo adaptive", output)
         self.assertNotRegex(output, r"\bcompress\b")
+
+    def test_server_modes_exclusive_with_flattened_all_of(self):
+        """
+        UI editors like json-editor flatten "allOf" by merging subschemas,
+        each server mode must still match only its own "oneOf" branch.
+        """
+        definitions = OpenVpn.schema["definitions"]
+
+        def merge(target, source):
+            for key, value in source.items():
+                if isinstance(value, dict) and isinstance(target.get(key), dict):
+                    merge(target[key], value)
+                elif isinstance(value, list) and isinstance(target.get(key), list):
+                    target[key] = target[key] + [
+                        v for v in value if v not in target[key]
+                    ]
+                else:
+                    target[key] = copy.deepcopy(value)
+
+        def flatten(name):
+            flat = {"definitions": definitions}
+            for subschema in definitions[name]["allOf"]:
+                if "$ref" in subschema:
+                    subschema = definitions[subschema["$ref"].split("/")[-1]]
+                merge(flat, subschema)
+            return flat
+
+        server = {
+            "ca": "ca.pem",
+            "cert": "cert.pem",
+            "dev": "tun0",
+            "dev_type": "tun",
+            "dh": "dh.pem",
+            "key": "key.pem",
+            "mode": "server",
+            "name": "server",
+            "proto": "udp",
+            "tls_server": True,
+        }
+        modes = {
+            "server_manual": server,
+            "server_bridged": {**server, "server_bridge": ""},
+            "server_routed": {**server, "server": "10.8.0.0 255.255.255.0"},
+        }
+        validators = {name: Draft4Validator(flatten(name)) for name in modes}
+        for mode, config in modes.items():
+            with self.subTest(mode):
+                matched = [
+                    name
+                    for name, validator in validators.items()
+                    if validator.is_valid(config)
+                ]
+                self.assertEqual(matched, [mode])
